@@ -54,3 +54,20 @@
 - No ORM, raw SQL keeps the PostGIS queries visible
 - Phase 3 is not built: offline queueing, reconnect replay and the scale test
 - Why: limited build time, and Phases 1 and 2 are the required ones
+
+## 9. GPS ingestion and storage
+
+- Latest position is kept in memory and broadcast to dispatchers immediately
+- History is written to PostGIS in one batch insert per second
+- Why: 50 drivers means 50 writes a second, and one batch is much cheaper than 50 separate inserts
+- Why: the map never waits for the database
+- Trade-off: up to one second of history can be lost if the backend crashes
+- Fixes from drivers that are not in the drivers table are ignored by the insert
+
+## 10. Deterministic simulator
+
+- Each driver has its own seeded random generator
+- Position, dropouts and noise depend only on the tick number, not on the clock
+- The same scenario file therefore plays out the same way every time
+- Drivers travel between 10 fixed hubs along cached real road routes
+- Trade-off: drivers do not go to arbitrary places in the city
