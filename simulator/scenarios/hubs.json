@@ -1,0 +1,12 @@
+[
+  { "id": "h1",  "name": "Sector 17 Plaza",    "lat": 30.7398, "lng": 76.7827 },
+  { "id": "h2",  "name": "PGI",                "lat": 30.7650, "lng": 76.7760 },
+  { "id": "h3",  "name": "Elante Mall",        "lat": 30.7056, "lng": 76.8013 },
+  { "id": "h4",  "name": "Sukhna Lake",        "lat": 30.7421, "lng": 76.8188 },
+  { "id": "h5",  "name": "Sector 35",          "lat": 30.7240, "lng": 76.7585 },
+  { "id": "h6",  "name": "Rock Garden",        "lat": 30.7525, "lng": 76.8101 },
+  { "id": "h7",  "name": "Sector 22",          "lat": 30.7333, "lng": 76.7720 },
+  { "id": "h8",  "name": "ISBT Sector 43",     "lat": 30.7189, "lng": 76.7473 },
+  { "id": "h9",  "name": "Panjab University",  "lat": 30.7597, "lng": 76.7684 },
+  { "id": "h10", "name": "Rose Garden",        "lat": 30.7479, "lng": 76.7819 }
+]
