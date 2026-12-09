@@ -17,9 +17,22 @@ const speedup = Number(arg("speed", "1"));
 const url = arg("backend", "ws://localhost:4000/ws");
 
 const drivers = Array.from({ length: count }, (_, i) => new SimDriver(i + 1, scenario.seed, hubs));
-const socket = new WebSocket(url);
+let socket: WebSocket | null = null;
 let sent = 0;
 let dropped = 0;
+
+function connect() {
+  const s = new WebSocket(url);
+  s.on("open", () => {
+    socket = s;
+    console.log("connected to backend");
+  });
+  s.on("close", () => {
+    if (socket === s) socket = null;
+    setTimeout(connect, 1000);
+  });
+  s.on("error", () => {});
+}
 
 function tick() {
   const ts = new Date().toISOString();
@@ -29,21 +42,14 @@ function tick() {
       dropped++;
       continue;
     }
-    socket.send(JSON.stringify({ type: "gps", ...fix, ts }));
-    sent++;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "gps", ...fix, ts }));
+      sent++;
+    }
   }
 }
 
-socket.on("open", () => {
-  console.log(`simulating ${count} drivers at ${speedup}x, scenario ${scenario.name}`);
-  setInterval(tick, 1000);
-  setInterval(() => console.log(`sent ${sent}, dropped ${dropped}`), 5000);
-});
-socket.on("close", () => {
-  console.error("backend connection closed");
-  process.exit(1);
-});
-socket.on("error", (e) => {
-  console.error("socket error:", e.message);
-  process.exit(1);
-});
+console.log(`simulating ${count} drivers at ${speedup}x, scenario ${scenario.name}`);
+connect();
+setInterval(tick, 1000);
+setInterval(() => console.log(`sent ${sent}, dropped ${dropped}`), 5000);

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { API, WS_URL } from "../lib/config";
+import Panel from "./Panel";
 
 type Fix = { driverId: number; lat: number; lng: number; accuracy: number; ts: string };
 type Track = {
@@ -18,11 +19,52 @@ function current(t: Track, now: number): [number, number] {
   return [t.fromLng + (t.toLng - t.fromLng) * k, t.fromLat + (t.toLat - t.fromLat) * k];
 }
 
+const emptyFC = { type: "FeatureCollection" as const, features: [] as any[] };
+
+function lineFC(coords: [number, number][]) {
+  return {
+    type: "FeatureCollection" as const,
+    features:
+      coords.length > 1
+        ? [{ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: coords } }]
+        : [],
+  };
+}
+
 export default function Dispatcher() {
   const mapEl = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   const [connected, setConnected] = useState(false);
   const [latency, setLatency] = useState<number | null>(null);
   const [driverCount, setDriverCount] = useState(0);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [zoneStats, setZoneStats] = useState<any[]>([]);
+  const [drivers, setDrivers] = useState<any[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [detail, setDetail] = useState<any>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [o, z] = await Promise.all([
+        fetch(`${API}/orders`).then((r) => r.json()),
+        fetch(`${API}/zones/stats`).then((r) => r.json()),
+      ]);
+      setOrders(o);
+      setZoneStats(z);
+    } catch {
+      return;
+    }
+  }, []);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
+  useEffect(() => {
+    fetch(`${API}/drivers`).then((r) => r.json()).then(setDrivers).catch(() => {});
+    refresh();
+    const id = window.setInterval(refresh, 3000);
+    return () => clearInterval(id);
+  }, [refresh]);
 
   useEffect(() => {
     const tracks = new Map<number, Track>();
@@ -51,6 +93,7 @@ export default function Dispatcher() {
       maxZoom: 18,
       zoom: 12,
     });
+    mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl(), "top-right");
     map.on("error", (e) => console.error("MAP ERROR", e.error));
 
@@ -80,12 +123,14 @@ export default function Dispatcher() {
           latencies.push(Date.now() - Date.parse(msg.ts));
           if (latencies.length > 200) latencies.shift();
           onFix(msg as Fix);
+        } else if (msg.type === "order_created" || msg.type === "order_updated") {
+          refreshRef.current();
         }
       };
     }
 
     map.on("load", async () => {
-      map.addSource("drivers", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addSource("drivers", { type: "geojson", data: emptyFC });
       map.addLayer({
         id: "drivers",
         type: "circle",
@@ -114,6 +159,44 @@ export default function Dispatcher() {
         paint: { "line-color": "#047857", "line-width": 2, "line-dasharray": [3, 2] },
       }, "drivers");
 
+      map.addSource("trail", { type: "geojson", data: emptyFC });
+      map.addSource("plan", { type: "geojson", data: emptyFC });
+      map.addSource("orders", { type: "geojson", data: emptyFC });
+      map.addLayer({
+        id: "trail-line", type: "line", source: "trail",
+        paint: { "line-color": "#1d4ed8", "line-width": 3, "line-opacity": 0.8 },
+      }, "drivers");
+      map.addLayer({
+        id: "plan-line", type: "line", source: "plan",
+        paint: { "line-color": "#ea580c", "line-width": 3, "line-dasharray": [2, 2] },
+      }, "drivers");
+      map.addLayer({
+        id: "orders", type: "circle", source: "orders",
+        paint: {
+          "circle-radius": 8,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+          "circle-color": ["match", ["get", "status"], "created", "#dc2626", "assigned", "#f59e0b", "#7c3aed"],
+        },
+      }, "drivers");
+      map.addLayer({
+        id: "drivers-selected", type: "circle", source: "drivers",
+        filter: ["==", ["get", "id"], -1],
+        paint: {
+          "circle-radius": 13,
+          "circle-color": "rgba(0,0,0,0)",
+          "circle-stroke-width": 3,
+          "circle-stroke-color": "#ea580c",
+        },
+      });
+
+      map.on("click", "drivers", (e) => {
+        const id = e.features?.[0]?.properties?.id;
+        if (id !== undefined) setSelected(Number(id));
+      });
+      map.on("mouseenter", "drivers", () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", "drivers", () => (map.getCanvas().style.cursor = ""));
+
       for (const z of zones.features) {
         const ring: [number, number][] = z.geometry.coordinates[0];
         const lngs = ring.map((p) => p[0]);
@@ -121,7 +204,7 @@ export default function Dispatcher() {
         const el = document.createElement("div");
         el.textContent = z.properties.name;
         el.style.cssText =
-          "font:600 12px system-ui;color:#065f46;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;";
+          "font:600 12px system-ui;color:#065f46;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;pointer-events:none;";
         zoneMarkers.push(
           new maplibregl.Marker({ element: el })
             .setLngLat([
@@ -149,6 +232,7 @@ export default function Dispatcher() {
         raf = requestAnimationFrame(frame);
       };
       frame();
+      setMapReady(true);
     });
 
     connect();
@@ -168,23 +252,82 @@ export default function Dispatcher() {
       ws?.close();
       zoneMarkers.forEach((m) => m.remove());
       map.remove();
+      mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const src = map.getSource("orders") as maplibregl.GeoJSONSource;
+    src.setData({
+      type: "FeatureCollection",
+      features: orders
+        .filter((o) => o.status !== "delivered")
+        .map((o) => ({
+          type: "Feature" as const,
+          properties: { id: o.id, status: o.status },
+          geometry: { type: "Point" as const, coordinates: [o.pickup_lng, o.pickup_lat] },
+        })),
+    });
+  }, [orders, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const trailSrc = map.getSource("trail") as maplibregl.GeoJSONSource;
+    const planSrc = map.getSource("plan") as maplibregl.GeoJSONSource;
+    map.setFilter("drivers-selected", ["==", ["get", "id"], selected ?? -1]);
+
+    if (selected === null) {
+      trailSrc.setData(emptyFC);
+      planSrc.setData(emptyFC);
+      setDetail(null);
+      return;
+    }
+
+    let stop = false;
+    const load = async () => {
+      try {
+        const d = await (await fetch(`${API}/drivers/${selected}/history`)).json();
+        if (stop) return;
+        setDetail(d);
+        trailSrc.setData(lineFC(d.trail));
+        const pts: [number, number][] = [];
+        const o = d.activeOrder;
+        if (d.position && o) {
+          pts.push([d.position.lng, d.position.lat]);
+          if (o.status === "assigned") pts.push([o.pickup_lng, o.pickup_lat]);
+          pts.push([o.dropoff_lng, o.dropoff_lat]);
+        }
+        planSrc.setData(lineFC(pts));
+      } catch {
+        return;
+      }
+    };
+    load();
+    const id = window.setInterval(load, 3000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [selected, mapReady]);
 
   return (
     <div style={{ position: "relative", height: "100%", width: "100%" }}>
       <div ref={mapEl} style={{ position: "absolute", inset: 0 }} />
-      <div
-        style={{
-          position: "absolute", top: 12, left: 12, background: "white", padding: "10px 12px",
-          borderRadius: 8, boxShadow: "0 1px 6px rgba(0,0,0,.25)", fontSize: 13, lineHeight: 1.6,
-        }}
-      >
-        <div><b>Dispatcher</b></div>
-        <div>{connected ? "Connected" : "Disconnected"}</div>
-        <div>Drivers on map: {driverCount}</div>
-        <div>Avg update latency: {latency === null ? "n/a" : `${latency} ms`}</div>
-      </div>
+      <Panel
+        connected={connected}
+        latency={latency}
+        driverCount={driverCount}
+        zoneStats={zoneStats}
+        orders={orders}
+        drivers={drivers}
+        selected={selected}
+        detail={detail}
+        onSelect={setSelected}
+        onChanged={refresh}
+      />
     </div>
   );
 }
