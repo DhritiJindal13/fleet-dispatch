@@ -1,0 +1,355 @@
+{
+  "benchmark": "AI recommendations vs nearest-driver baseline",
+  "createdAt": "2026-12-10T19:17:18.368Z",
+  "ordersCompared": 30,
+  "successfulAiRankings": 12,
+  "aiFallbacks": 18,
+  "ai": {
+    "averageTopDriverPickupKm": 0.36,
+    "averageTopDriverEstimatedMinutes": 14.49
+  },
+  "nearest": {
+    "averageTopDriverPickupKm": 0.32,
+    "averageTopDriverEstimatedMinutes": 14.39
+  },
+  "differentTopDriverCount": 23,
+  "results": [
+    {
+      "orderId": 30,
+      "aiDriver": 26,
+      "nearestDriver": 26,
+      "aiPickupKm": 0.03,
+      "nearestPickupKm": 0.26,
+      "aiEstimatedMinutes": 13.6,
+      "nearestEstimatedMinutes": 14.1,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 31,
+      "aiDriver": 36,
+      "nearestDriver": 36,
+      "aiPickupKm": 0.04,
+      "nearestPickupKm": 0.2,
+      "aiEstimatedMinutes": 9.5,
+      "nearestEstimatedMinutes": 9.9,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 32,
+      "aiDriver": 46,
+      "nearestDriver": 10,
+      "aiPickupKm": 0.76,
+      "nearestPickupKm": 0.48,
+      "aiEstimatedMinutes": 15.3,
+      "nearestEstimatedMinutes": 14.7,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 33,
+      "aiDriver": 49,
+      "nearestDriver": 22,
+      "aiPickupKm": 0.18,
+      "nearestPickupKm": 0.35,
+      "aiEstimatedMinutes": 16.4,
+      "nearestEstimatedMinutes": 16.8,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 34,
+      "aiDriver": 5,
+      "nearestDriver": 4,
+      "aiPickupKm": 0.21,
+      "nearestPickupKm": 0.11,
+      "aiEstimatedMinutes": 16.6,
+      "nearestEstimatedMinutes": 16.4,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 35,
+      "aiDriver": 22,
+      "nearestDriver": 43,
+      "aiPickupKm": 0.01,
+      "nearestPickupKm": 0.14,
+      "aiEstimatedMinutes": 8,
+      "nearestEstimatedMinutes": 8.3,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 36,
+      "aiDriver": 35,
+      "nearestDriver": 18,
+      "aiPickupKm": 0.78,
+      "nearestPickupKm": 0.6,
+      "aiEstimatedMinutes": 21.5,
+      "nearestEstimatedMinutes": 21.1,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 37,
+      "aiDriver": 1,
+      "nearestDriver": 46,
+      "aiPickupKm": 0.16,
+      "nearestPickupKm": 0.52,
+      "aiEstimatedMinutes": 8.4,
+      "nearestEstimatedMinutes": 9.3,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 38,
+      "aiDriver": 38,
+      "nearestDriver": 38,
+      "aiPickupKm": 0.13,
+      "nearestPickupKm": 0.4,
+      "aiEstimatedMinutes": 16.4,
+      "nearestEstimatedMinutes": 17,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 39,
+      "aiDriver": 10,
+      "nearestDriver": 47,
+      "aiPickupKm": 0.75,
+      "nearestPickupKm": 0.2,
+      "aiEstimatedMinutes": 17.8,
+      "nearestEstimatedMinutes": 16.5,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 40,
+      "aiDriver": 8,
+      "nearestDriver": 28,
+      "aiPickupKm": 0.39,
+      "nearestPickupKm": 0.09,
+      "aiEstimatedMinutes": 14.4,
+      "nearestEstimatedMinutes": 13.7,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 41,
+      "aiDriver": 36,
+      "nearestDriver": 34,
+      "aiPickupKm": 0.46,
+      "nearestPickupKm": 0.88,
+      "aiEstimatedMinutes": 10.5,
+      "nearestEstimatedMinutes": 11.5,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 42,
+      "aiDriver": 2,
+      "nearestDriver": 42,
+      "aiPickupKm": 0.7,
+      "nearestPickupKm": 0.15,
+      "aiEstimatedMinutes": 15.2,
+      "nearestEstimatedMinutes": 13.9,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 43,
+      "aiDriver": 8,
+      "nearestDriver": 5,
+      "aiPickupKm": 0.45,
+      "nearestPickupKm": 0.27,
+      "aiEstimatedMinutes": 17.1,
+      "nearestEstimatedMinutes": 16.6,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 44,
+      "aiDriver": 6,
+      "nearestDriver": 37,
+      "aiPickupKm": 0.26,
+      "nearestPickupKm": 0.17,
+      "aiEstimatedMinutes": 16.7,
+      "nearestEstimatedMinutes": 16.5,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 45,
+      "aiDriver": 35,
+      "nearestDriver": 37,
+      "aiPickupKm": 0.59,
+      "nearestPickupKm": 0.07,
+      "aiEstimatedMinutes": 9.4,
+      "nearestEstimatedMinutes": 8.2,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 46,
+      "aiDriver": 24,
+      "nearestDriver": 10,
+      "aiPickupKm": 0.74,
+      "nearestPickupKm": 0.71,
+      "aiEstimatedMinutes": 21.4,
+      "nearestEstimatedMinutes": 21.4,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 47,
+      "aiDriver": 21,
+      "nearestDriver": 41,
+      "aiPickupKm": 0.17,
+      "nearestPickupKm": 0.4,
+      "aiEstimatedMinutes": 8.4,
+      "nearestEstimatedMinutes": 9,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 48,
+      "aiDriver": 39,
+      "nearestDriver": 16,
+      "aiPickupKm": 0.32,
+      "nearestPickupKm": 0.32,
+      "aiEstimatedMinutes": 16.9,
+      "nearestEstimatedMinutes": 16.9,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 49,
+      "aiDriver": 1,
+      "nearestDriver": 40,
+      "aiPickupKm": 0.11,
+      "nearestPickupKm": 0.24,
+      "aiEstimatedMinutes": 16.2,
+      "nearestEstimatedMinutes": 16.5,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 50,
+      "aiDriver": 17,
+      "nearestDriver": 12,
+      "aiPickupKm": 0.3,
+      "nearestPickupKm": 0.42,
+      "aiEstimatedMinutes": 14.2,
+      "nearestEstimatedMinutes": 14.5,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 51,
+      "aiDriver": 12,
+      "nearestDriver": 40,
+      "aiPickupKm": 0.56,
+      "nearestPickupKm": 0.39,
+      "aiEstimatedMinutes": 10.8,
+      "nearestEstimatedMinutes": 10.3,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 52,
+      "aiDriver": 6,
+      "nearestDriver": 25,
+      "aiPickupKm": 0.4,
+      "nearestPickupKm": 0.57,
+      "aiEstimatedMinutes": 14.5,
+      "nearestEstimatedMinutes": 14.9,
+      "aiPowered": true,
+      "aiStrategyUsed": "ai"
+    },
+    {
+      "orderId": 53,
+      "aiDriver": 32,
+      "nearestDriver": 4,
+      "aiPickupKm": 0.35,
+      "nearestPickupKm": 0.07,
+      "aiEstimatedMinutes": 16.8,
+      "nearestEstimatedMinutes": 16.2,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 75,
+      "aiDriver": 24,
+      "nearestDriver": 25,
+      "aiPickupKm": 0.26,
+      "nearestPickupKm": 0.21,
+      "aiEstimatedMinutes": 16.7,
+      "nearestEstimatedMinutes": 16.6,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 76,
+      "aiDriver": 15,
+      "nearestDriver": 22,
+      "aiPickupKm": 0.64,
+      "nearestPickupKm": 0.11,
+      "aiEstimatedMinutes": 9.5,
+      "nearestEstimatedMinutes": 8.3,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 77,
+      "aiDriver": 4,
+      "nearestDriver": 4,
+      "aiPickupKm": 0.58,
+      "nearestPickupKm": 0.58,
+      "aiEstimatedMinutes": 21,
+      "nearestEstimatedMinutes": 21,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 78,
+      "aiDriver": 38,
+      "nearestDriver": 38,
+      "aiPickupKm": 0.38,
+      "nearestPickupKm": 0.46,
+      "aiEstimatedMinutes": 8.9,
+      "nearestEstimatedMinutes": 9.1,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 79,
+      "aiDriver": 35,
+      "nearestDriver": 35,
+      "aiPickupKm": 0.12,
+      "nearestPickupKm": 0.12,
+      "aiEstimatedMinutes": 16.4,
+      "nearestEstimatedMinutes": 16.4,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    },
+    {
+      "orderId": 80,
+      "aiDriver": 21,
+      "nearestDriver": 21,
+      "aiPickupKm": 0.07,
+      "nearestPickupKm": 0.07,
+      "aiEstimatedMinutes": 16.2,
+      "nearestEstimatedMinutes": 16.2,
+      "aiPowered": false,
+      "aiStrategyUsed": "fallback"
+    }
+  ],
+  "limitations": [
+    "This compares recommendation decisions, not completed deliveries.",
+    "Orders were not assigned or delivered by this script.",
+    "On-time delivery rate and actual distance driven were not measured.",
+    "Driver GPS positions can change while the live simulator is running.",
+    "AI fallback responses are counted separately from successful AI rankings."
+  ]
+}
