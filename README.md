@@ -1,81 +1,269 @@
 # Live Fleet Dispatch Console
 
-A real-time dispatch system. Simulated delivery drivers stream live GPS, dispatchers assign orders on a live map, and AI helps with decisions.
+A real-time fleet dispatch system built to simulate delivery operations in Chandigarh. Drivers continuously share GPS locations, dispatchers monitor them on a live map, and the system helps recommend suitable drivers for incoming orders.
 
-## Stack
+## Features
 
-- Backend: Node, Express, TypeScript, WebSockets (ws), PostgreSQL with PostGIS
-- Web: React, Vite, TypeScript, MapLibre with OpenStreetMap
-- Simulator: Node and TypeScript script
-- AI: Groq free tier
-- Everything runs on free and open-source tools
+### Live Fleet Simulation
+- Simulates 50 delivery drivers by default.
+- Configurable driver count and simulation speed.
+- GPS updates every second.
+- Simulated network drops and inaccurate GPS readings.
+- Road-based routing with cached routes.
+- Deterministic scenarios for repeatable testing.
 
-## Repo layout
+### Dispatcher Dashboard
+- Live driver map.
+- Delivery zones and driver/order counts.
+- Create and assign delivery orders.
+- Driver information and location history.
+- Top three driver recommendations.
 
-- /web : dispatcher and driver apps
-- /backend : API, WebSocket server, AI logic
-- /simulator : driver simulator and scenario files
-- /db/init : database schema and seed data
-- docker-compose.yml : starts the database
-- DECISIONS.md : key technical decisions
+### Driver Application
+- Mobile-friendly interface.
+- Accept or reject assigned orders.
+- Update order status through pickup and delivery.
+- Manual driver takeover.
+- Voice or typed incident reporting.
 
-## Requirements
+### AI-Assisted Operations
+- Ops Copilot answers questions using live database information.
+- Groq-powered driver recommendations.
+- Nearest-driver baseline for comparison.
+- Incident extraction for type, location and expected delay.
+- Incident delays update affected orders.
 
-- Node 20 or higher
+## Technology Stack
+
+| Component | Technologies |
+|---|---|
+| Backend | Node.js, Express, TypeScript |
+| Real-time communication | WebSockets |
+| Database | PostgreSQL, PostGIS |
+| Frontend | React, Vite, TypeScript |
+| Maps | MapLibre, OpenStreetMap |
+| Simulator | Node.js, TypeScript |
+| AI | Groq API |
+| Routing | OSRM |
+
+## Project Structure
+
+\`\`\`text
+fleet-dispatch/
+├── backend/       # REST API, WebSockets and AI services
+├── web/           # Dispatcher dashboard and driver app
+├── simulator/     # Driver simulator and scenarios
+├── db/init/       # Database schema and seed data
+├── docker-compose.yml
+├── README.md
+├── DECISIONS.md
+└── .env.example
+\`\`\`
+
+## Getting Started
+
+### Prerequisites
+- Node.js 20 or higher
 - Docker Desktop
-- Free Groq API key
+- A free Groq API key
 
-## Setup
+### 1. Clone the repository
 
-- Copy the example environment file:
-  - cp .env.example .env
-- Add your Groq key to .env as GROQ_API_KEY
-- Start the database:
-  - docker compose up -d db
-- Wait until the database shows healthy:
-  - docker compose ps
-- The schema and seed data load automatically on first start
+\`\`\`bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd fleet-dispatch
+\`\`\`
 
-## Apple Silicon note
+### 2. Configure environment variables
 
-- The compose file pins platform linux/amd64 for the database
-- The official PostGIS image has no arm64 build
-- On Intel and Linux machines this line is harmless
+\`\`\`bash
+cp .env.example .env
+\`\`\`
 
-## Reset the database
+Add your Groq key to `.env`:
 
-- docker compose down -v
-- docker compose up -d db
+\`\`\`env
+GROQ_API_KEY=your_groq_api_key
+\`\`\`
 
-## Seed data
+Do not commit your actual `.env` file.
 
-- 4 delivery zones in Chandigarh: North, South, East, West
-- 50 drivers
-- 3 sample orders
+### 3. Start the database
 
-## Verify the database
+\`\`\`bash
+docker compose up -d db
+docker compose ps
+\`\`\`
 
-- Zone and order counts:
-  - docker compose exec db psql -U fleet -d fleet -c "SELECT z.name, count(o.id) FROM zones z LEFT JOIN orders o ON ST_Contains(z.geom, o.pickup_geom) GROUP BY z.name ORDER BY z.name;"
-- Driver count, expected 50:
-  - docker compose exec db psql -U fleet -d fleet -c "SELECT count(*) FROM drivers;"
+The schema and seed data load automatically on first database initialization.
 
-## Verify the one-active-order rule
+### 4. Start the backend
 
-- Assign order 1 to driver 1, expected UPDATE 1:
-  - docker compose exec db psql -U fleet -d fleet -c "UPDATE orders SET status='assigned', driver_id=1 WHERE id=1;"
-- Assign order 2 to driver 1, expected an error about one_active_order_per_driver:
-  - docker compose exec db psql -U fleet -d fleet -c "UPDATE orders SET status='assigned', driver_id=1 WHERE id=2;"
-- Reset afterwards with the reset commands above
+In a separate terminal:
 
-## Order lifecycle
+\`\`\`bash
+cd backend
+npm install
+npm run dev
+\`\`\`
 
-- created, assigned, picked_up, delivered
-- A driver can hold only one active order at a time
-- Reject or a 30 second timeout returns the order to created
+### 5. Start the frontend
 
-## Measured results
+In another terminal:
 
-- Update latency: not measured yet
-- Driver count before something breaks: not measured yet
-- AI suggestions vs nearest driver rule: not measured yet
+\`\`\`bash
+cd web
+npm install
+npm run dev
+\`\`\`
+
+### 6. Start the simulator
+
+In another terminal:
+
+\`\`\`bash
+cd simulator
+npm install
+npm run start -- --drivers 50 --speed 10
+\`\`\`
+
+Open the local URL printed by the frontend development server.
+
+## Seed Data
+
+The initial database includes:
+- 4 delivery zones in Chandigarh: North, South, East and West.
+- 50 simulated drivers.
+- 3 sample delivery orders.
+- Geospatial indexes for location-based queries.
+
+Verify the driver count:
+
+\`\`\`bash
+docker compose exec db psql -U fleet -d fleet -c "SELECT count(*) FROM drivers;"
+\`\`\`
+
+Verify the delivery zones:
+
+\`\`\`bash
+docker compose exec db psql -U fleet -d fleet -c "SELECT name FROM zones ORDER BY name;"
+\`\`\`
+
+## Order Lifecycle and Assignment
+
+Orders follow this lifecycle:
+
+\`\`\`text
+Created → Assigned → Picked Up → Delivered
+\`\`\`
+
+Drivers can reject an assignment, returning the order to the created state. Unaccepted assignments also have a 30-second timeout.
+
+A driver can have only one active order at a time. This is enforced at the database level using a partial unique index.
+
+## Testing
+
+The project includes concurrency tests for the assignment constraint.
+
+| Test | Result |
+|---|---|
+| 20 simultaneous assignment requests for the same driver | 1 successful assignment |
+| One order requested by 20 different drivers | 1 successful assignment |
+| TypeScript compilation | Passed |
+| Assignment concurrency tests | 2/2 passed |
+
+Run backend checks:
+
+\`\`\`bash
+cd backend
+npx tsc --noEmit
+npm test
+\`\`\`
+
+## AI vs Nearest-Driver Benchmark
+
+The project compares two driver-selection strategies:
+
+1. **AI strategy:** Groq ranks eligible drivers using pickup distance, estimated completion time and deadline feasibility.
+2. **Nearest-driver strategy:** Uses a distance-based baseline.
+
+The benchmark creates 30 orders and requests recommendations from both strategies for the same orders.
+
+### Results
+
+*To be filled after the benchmark run.*
+
+| Metric | AI strategy | Nearest-driver strategy |
+|---|---:|---:|
+| Orders evaluated | Pending | Pending |
+| Successful AI rankings | Pending | N/A |
+| Average top-driver pickup distance | Pending | Pending |
+| Average estimated completion time | Pending | Pending |
+| Different top-driver selections | Pending | Pending |
+
+**Important:** This benchmark compares recommendation decisions. It does not measure completed deliveries, on-time delivery rate or actual total distance driven.
+
+Run the benchmark:
+
+\`\`\`bash
+cd simulator
+npx tsx src/benchmark.ts
+\`\`\`
+
+The report is saved as `simulator/benchmark-results.json`.
+
+## Screenshots
+
+Add application screenshots to `docs/screenshots/` and use the following filenames.
+
+### Dispatcher Dashboard
+
+![Dispatcher Dashboard](docs/screenshots/dispatcher-dashboard.png)
+
+### Driver Application
+
+![Driver Application](docs/screenshots/driver-app.png)
+
+### AI Driver Recommendations
+
+![AI Recommendations](docs/screenshots/ai-recommendations.png)
+
+### Ops Copilot
+
+![Ops Copilot](docs/screenshots/ops-copilot.png)
+
+### Incident Reporting
+
+![Incident Reporting](docs/screenshots/incident-reporting.png)
+
+## Technical Decisions
+
+Important implementation decisions and trade-offs are documented in [DECISIONS.md](DECISIONS.md).
+
+These include:
+- WebSockets for real-time communication.
+- PostGIS for geospatial queries.
+- Database-level active-order constraints.
+- Cached OSRM routes.
+- Deterministic driver simulation.
+- Location-history persistence.
+
+## Current Scope and Limitations
+
+- AI recommendations depend on Groq API availability.
+- The simulator uses predefined Chandigarh hubs.
+- Public OSRM routing is subject to availability and rate limits during route-cache warming.
+- The current benchmark compares recommendations, not completed delivery outcomes.
+- Voice recognition depends on browser support; typed incident reporting is available as a fallback.
+
+## Future Improvements
+
+Potential extensions:
+- Offline driver operation and queued updates.
+- Reconnection replay for missed events.
+- Larger-scale load testing.
+- More advanced delivery-performance benchmarking.
+
+## License
+
+Developed as an engineering assignment.

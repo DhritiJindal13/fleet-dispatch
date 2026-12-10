@@ -1,73 +1,94 @@
-# Key Decisions
+# Key Technical Decisions
 
-## 1. WebSockets for real-time updates
+## 1. Using WebSockets for live updates
 
-- Options: MQTT with a broker, WebSockets, Server-Sent Events
-- Chosen: WebSockets in the same Node process
-- Why: browsers support them natively and no extra broker is needed
-- Trade-off: one process is enough for about 50 drivers, but scaling to many servers would need a message layer such as Redis or MQTT
+I chose WebSockets to send driver location updates to the dispatcher in real time.
 
-## 2. One active order per driver, enforced by the database
+Other options included MQTT and Server-Sent Events. WebSockets were a good fit because browsers support them directly and there was no need to set up a separate message broker.
 
-- Options: in-process lock, row locks with SELECT FOR UPDATE, database unique index
-- Chosen: a partial unique index on orders(driver_id) for assigned and picked_up orders
-- Why: the database itself refuses a second active order, so two dispatchers cannot both succeed, even across several backend instances
-- Trade-off: the backend must turn the database error into an HTTP 409 response, and a driver cannot hold two orders at once
+For the current setup of around 50 drivers, keeping WebSockets in the Node.js backend is sufficient. If the application needs to run across multiple backend servers later, it will need a shared messaging layer such as Redis or MQTT.
 
-## 3. PostGIS geometry columns with spatial indexes
+## 2. Preventing drivers from receiving multiple active orders
 
-- Options: plain latitude and longitude numbers, geography type, geometry type
-- Chosen: geometry with SRID 4326 and GiST indexes
-- Why: zone checks and nearest-driver lookups become single indexed queries
-- Trade-off: raw distances are in degrees, so I cast to geography when I need meters
+I used a partial unique index in PostgreSQL to make sure that a driver can have only one active order at a time.
 
-## 4. Real roads from OSRM with cached routes
+I considered using application-level locks and database row locks, but enforcing this rule in the database makes it harder for two dispatch requests to assign the same driver at the same time.
 
-- Options: straight lines, a local OSRM server, the public OSRM server
-- Chosen: the public OSRM server, with every route saved to a file in the repo
-- Why: drivers follow real roads, and after the first run scenarios replay the same way offline
-- Trade-off: the public server is rate limited, and the first run needs internet
+The index applies to orders with the status `assigned` or `picked_up`. If a conflicting assignment is attempted, the backend handles the database error and returns an HTTP 409 response.
 
-## 5. Order states
+## 3. Using PostGIS for location queries
 
-- States: created, assigned, picked_up, delivered
-- Accepting an assignment sets a timestamp and does not add a state
-- Why: fewer states means fewer invalid transitions
-- Trade-off: an assigned order that is not yet accepted looks the same as an accepted one in the status field
+I used PostGIS to store driver and order locations as geometry columns with SRID 4326.
 
-## 6. Taking over a driver
+I also added GiST indexes to support spatial queries, such as checking zones and finding nearby drivers.
 
-- Chosen: the driver tab acts as the chosen driver for accept, reject, status updates and voice notes
-- The simulator keeps moving that driver along the route
-- Why: it keeps movement deterministic and the driver app simple
-- Trade-off: the driver tab does not control the driver's position
+For distance calculations in metres, I cast the geometry values to geography. This avoids treating latitude and longitude differences as direct distance measurements.
 
-## 7. Docker on Apple Silicon
+## 4. Using OSRM for road routes
 
-- The compose file pins platform linux/amd64 for the database
-- Why: the official PostGIS image has no arm64 build
-- Trade-off: slower startup on M1 and M2 Macs because of emulation
+The simulator uses OSRM to get road routes instead of moving drivers in straight lines between locations.
 
-## 8. Scope cuts
+I chose the public OSRM service because it was suitable for the assignment without requiring a separate routing server.
 
-- No login system, the driver is chosen from the URL
-- No ORM, raw SQL keeps the PostGIS queries visible
-- Phase 3 is not built: offline queueing, reconnect replay and the scale test
-- Why: limited build time, and Phases 1 and 2 are the required ones
+Routes are cached in files in the repository. This means that once routes have been fetched, the simulator can reuse them without requesting the same routes again.
 
-## 9. GPS ingestion and storage
+The main limitation is that the first route request needs an internet connection, and the public service may apply rate limits.
 
-- Latest position is kept in memory and broadcast to dispatchers immediately
-- History is written to PostGIS in one batch insert per second
-- Why: 50 drivers means 50 writes a second, and one batch is much cheaper than 50 separate inserts
-- Why: the map never waits for the database
-- Trade-off: up to one second of history can be lost if the backend crashes
-- Fixes from drivers that are not in the drivers table are ignored by the insert
+## 5. Keeping the order lifecycle simple
 
-## 10. Deterministic simulator
+The order lifecycle uses four main statuses:
 
-- Each driver has its own seeded random generator
-- Position, dropouts and noise depend only on the tick number, not on the clock
-- The same scenario file therefore plays out the same way every time
-- Drivers travel between 10 fixed hubs along cached real road routes
-- Trade-off: drivers do not go to arbitrary places in the city
+- `created`
+- `assigned`
+- `picked_up`
+- `delivered`
+
+Accepting an assignment records a timestamp but does not introduce another order status.
+
+I kept the number of statuses small to make the lifecycle easier to manage. One limitation is that an assigned order can still be waiting for driver acceptance, even though both situations have the same status.
+
+## 6. Supporting manual driver actions
+
+The driver page uses the driver ID in the URL to identify which driver is using it.
+
+From that page, the driver can accept or reject an assignment, update the order status and submit voice notes.
+
+The simulator continues to control the driver's movement along the route. Manual actions change the driver's order activity, not their GPS position.
+
+This keeps the simulator predictable while allowing the driver interface to be tested.
+
+## 7. Running the database on Apple Silicon
+
+The Docker Compose configuration uses the `linux/amd64` platform for the PostGIS database image.
+
+This was chosen because the selected image did not provide an ARM64 build for this setup.
+
+The trade-off is that Docker may need to emulate the AMD64 architecture on Apple Silicon Macs, which can make database startup slower.
+
+## 8. Keeping the implementation within scope
+
+I used raw SQL instead of an ORM so that the database queries, especially the PostGIS queries, remain visible.
+
+There is no login system in the current version. The driver is selected through the URL.
+
+Phase 3 features, including offline queueing, reconnect replay and a larger scale test, were not implemented. The work was focused on the required first two phases within the available assignment time.
+
+## 9. Handling GPS updates and location history
+
+The backend keeps the latest driver positions in memory and broadcasts updates to connected dispatchers.
+
+Location history is written to PostGIS in a batch once per second instead of writing every GPS update separately.
+
+This keeps the live map from having to wait for database writes. The trade-off is that up to one second of location history could be lost if the backend stops unexpectedly.
+
+GPS updates from drivers that are not present in the drivers table are ignored when writing the history.
+
+## 10. Making the simulator repeatable
+
+Each simulated driver has its own seeded random number generator.
+
+The simulator uses the tick number to determine movement, GPS dropouts and location noise. This makes the same scenario repeatable instead of depending on the current time.
+
+Drivers travel between 10 fixed locations in Chandigarh using cached road routes.
+
+The limitation is that the simulator currently uses these fixed locations rather than generating routes to arbitrary places in the city.
