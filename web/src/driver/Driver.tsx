@@ -36,6 +36,7 @@ export default function Driver({ id }: { id: number }) {
     const poll = window.setInterval(load, 2000);
     const tick = window.setInterval(() => setNow(Date.now()), 500);
     const ws = new WebSocket(WS_URL);
+    ws.onopen = () => ws.send(JSON.stringify({ type: "takeover", driverId: id }));
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data);
       if (msg.type === "order_updated" || msg.type === "order_created") load();
