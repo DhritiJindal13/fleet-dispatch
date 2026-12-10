@@ -1,11 +1,13 @@
+
 import { Router } from "express";
-import Groq from "groq-sdk";
 import { pool, ORDER_COLS } from "../db.js";
 import { assignOrder } from "../services/assign.js";
 import { broadcast } from "../ws.js";
+import { rankDrivers } from "../services/recommend.js";
 
 export const ordersRouter = Router();
 
+// Get recent orders.
 ordersRouter.get("/", async (_req, res) => {
   const result = await pool.query(
     `SELECT ${ORDER_COLS} FROM orders ORDER BY id DESC LIMIT 200`
@@ -13,9 +15,11 @@ ordersRouter.get("/", async (_req, res) => {
   res.json(result.rows);
 });
 
-// Top 3 driver recommendations with Groq-generated explanations.
+// Driver recommendations: AI ranking or nearest-driver baseline.
 ordersRouter.get("/:id/recommendations", async (req, res) => {
   const orderId = Number(req.params.id);
+  const requestedStrategy =
+    req.query.strategy === "nearest" ? "nearest" : "ai";
 
   if (!Number.isInteger(orderId)) {
     return res.status(400).json({ error: "invalid_order_id" });
@@ -30,7 +34,7 @@ ordersRouter.get("/:id/recommendations", async (req, res) => {
     return res.status(404).json({ error: "order_not_available" });
   }
 
-  // PostgreSQL/PostGIS calculates distances, estimated times and ranking.
+  // Retrieve all eligible drivers for both ranking strategies.
   const result = await pool.query(
     `SELECT
        d.id,
@@ -59,134 +63,39 @@ ordersRouter.get("/:id/recommendations", async (req, res) => {
          SELECT 1 FROM orders active
          WHERE active.driver_id = d.id
            AND active.status IN ('assigned', 'picked_up')
-       )
-     ORDER BY
-       (
-         (
-           ST_DistanceSphere(d.last_geom, o.pickup_geom) +
-           ST_DistanceSphere(o.pickup_geom, o.dropoff_geom)
-         ) / 1000.0 / 25.0 * 60.0 + 5
-       ) <= EXTRACT(EPOCH FROM (o.deadline - now())) / 60.0 DESC,
-       ST_DistanceSphere(d.last_geom, o.pickup_geom) ASC
-     LIMIT 3`,
+       )`,
     [orderId]
   );
 
-  const recommendations = result.rows.map((driver, index) => {
+  const candidates = result.rows.map((driver) => {
     const feasible =
       Number(driver.estimated_minutes) <=
       Number(driver.minutes_remaining);
 
     return {
       ...driver,
-      rank: index + 1,
       feasible,
-      reason: feasible
-        ? `Estimated completion in ${driver.estimated_minutes} minutes, within the remaining deadline.`
-        : `Estimated completion may exceed the remaining deadline.`,
     };
   });
 
-  let aiPowered = false;
+  const ranked = await rankDrivers(candidates, requestedStrategy);
 
-  if (process.env.GROQ_API_KEY && recommendations.length > 0) {
-    try {
-      const groq = new Groq({
-        apiKey: process.env.GROQ_API_KEY,
-      });
-
-      const completion = await groq.chat.completions.create({
-        model: "openai/gpt-oss-20b",
-        temperature: 0.2,
-        max_completion_tokens: 1500,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: `
-You are an AI fleet dispatch analyst.
-
-Use ONLY the supplied driver data.
-Do not invent driver experience, history, traffic, road conditions,
-availability, distances, times or any other facts.
-Do not change the driver ranking.
-Do not recommend drivers outside the supplied list.
-Explain each driver's suitability using only:
-pickup distance, estimated completion time, remaining deadline,
-and deadline feasibility.
-
-Return valid JSON in this exact structure:
-{
-  "recommendations": [
-    {
-      "id": 1,
-      "reason": "A concise explanation based only on supplied data."
-    }
-  ]
-}
-
-Include only supplied driver IDs.
-            `,
-          },
-          {
-            role: "user",
-            content: JSON.stringify({
-              orderId,
-              candidates: recommendations,
-            }),
-          },
-        ],
-      });
-
-      const content = completion.choices[0]?.message?.content;
-
-      if (content) {
-        const parsed = JSON.parse(content);
-        const aiReasons = new Map<number, string>();
-
-        if (Array.isArray(parsed.recommendations)) {
-          for (const item of parsed.recommendations) {
-            const id = Number(item.id);
-            const validDriver = recommendations.some(
-              (driver) => Number(driver.id) === id
-            );
-
-            if (
-              Number.isInteger(id) &&
-              validDriver &&
-              typeof item.reason === "string" &&
-              item.reason.trim().length > 0
-            ) {
-              aiReasons.set(id, item.reason.trim());
-            }
-          }
-        }
-
-        for (const driver of recommendations) {
-          const aiReason = aiReasons.get(Number(driver.id));
-
-          if (aiReason) {
-            driver.reason = aiReason;
-          }
-        }
-
-        aiPowered = aiReasons.size > 0;
-      }
-
-      if (!aiPowered) {
-        console.warn("Groq returned no usable recommendation explanations.");
-      }
-    } catch (error) {
-      console.error("Groq recommendation error:", error);
-    }
-  }
+  const recommendations = ranked.recommendations
+    .slice(0, 3)
+    .map((driver, index) => ({
+      ...driver,
+      rank: index + 1,
+    }));
 
   res.json({
     orderId,
     recommendations,
-    aiPowered,
-    method: "PostGIS distance calculation at 25 km/h plus 5-minute handling buffer.",
-    aiProvider: aiPowered ? "Groq" : null,
+    strategyRequested: ranked.strategyRequested,
+    strategyUsed: ranked.strategyUsed,
+    aiPowered: ranked.aiPowered,
+    aiProvider: ranked.aiProvider,
+    method:
+      "PostGIS distance calculation at 25 km/h plus 5-minute handling buffer.",
   });
 });
 
