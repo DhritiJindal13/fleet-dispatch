@@ -187,30 +187,34 @@ The project compares two driver-selection strategies:
 1. **AI strategy:** Groq ranks eligible drivers using pickup distance, estimated completion time and deadline feasibility.
 2. **Nearest-driver strategy:** Uses a distance-based baseline.
 
-The benchmark creates 30 orders and requests recommendations from both strategies for the same orders.
+The benchmark created 30 orders and requested recommendations from both strategies for the same orders.
 
 ### Results
 
-*To be filled after the benchmark run.*
-
 | Metric | AI strategy | Nearest-driver strategy |
 |---|---:|---:|
-| Orders evaluated | Pending | Pending |
-| Successful AI rankings | Pending | N/A |
-| Average top-driver pickup distance | Pending | Pending |
-| Average estimated completion time | Pending | Pending |
-| Different top-driver selections | Pending | Pending |
+| Orders evaluated | 30 | 30 |
+| Successful AI rankings | 12 | N/A |
+| AI fallback responses | 18 | N/A |
+| Average top-driver pickup distance | 0.36 km | 0.32 km |
+| Average estimated completion time | 14.49 min | 14.39 min |
 
-**Important:** This benchmark compares recommendation decisions. It does not measure completed deliveries, on-time delivery rate or actual total distance driven.
+The top recommended driver was different between the two strategies in 23 of the 30 comparisons. This count includes fallback responses and should not be treated as 23 successful AI decisions.
+
+The benchmark shows that the AI strategy did not achieve a lower average pickup distance or estimated completion time in this run. It also had 18 fallback responses, so the results should be interpreted with that limitation in mind.
+
+**Important:** This benchmark compares recommendation decisions, not completed deliveries. It does not measure on-time delivery rate or actual total distance driven. Driver GPS positions may also change while the simulator is running.
+
+The full results are available in `simulator/benchmark-results.json`.
 
 Run the benchmark:
 
-\`\`\`bash
+```bash
 cd simulator
 npx tsx src/benchmark.ts
-\`\`\`
+```
 
-The report is saved as `simulator/benchmark-results.json`.
+The report is saved to `simulator/benchmark-results.json`.
 
 ## Screenshots
 
