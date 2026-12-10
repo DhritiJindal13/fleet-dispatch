@@ -46,19 +46,113 @@ A real-time fleet dispatch system built to simulate delivery operations in Chand
 | AI | Groq API |
 | Routing | OSRM |
 
-## Project Structure
+## System Architecture
 
-\`\`\`text
+The application is divided into four main parts: the web interface, backend services, database and driver simulator.
+
+```mermaid
+flowchart TB
+    subgraph CLIENTS["Application Layer"]
+        D["Dispatcher Dashboard"]
+        M["Driver Application"]
+    end
+
+    subgraph SERVER["Backend Layer"]
+        API["Express REST API"]
+        WS["WebSocket Server"]
+        AI["AI Recommendation Service"]
+    end
+
+    subgraph INFRA["Data and Simulation Layer"]
+        DB[("PostgreSQL + PostGIS")]
+        SIM["Driver Simulator"]
+        ROUTE["OSRM Routing"]
+    end
+
+    D -->|"HTTP requests"| API
+    M -->|"Driver actions"| API
+    D <-->|"Live updates"| WS
+    M <-->|"Live updates"| WS
+    SIM -->|"GPS updates"| WS
+    API --> DB
+    WS --> DB
+    API --> AI
+    API --> ROUTE
+    SIM --> ROUTE
+```
+
+### How the components work together
+
+- **Web application:** Provides the dispatcher dashboard and driver interface.
+- **Backend:** Handles API requests, order assignment, driver actions and real-time communication.
+- **Database:** PostgreSQL with PostGIS stores orders, drivers, locations and location history.
+- **Simulator:** Generates driver movement and sends GPS updates to the backend.
+- **AI service:** Uses Groq to rank eligible drivers and provides a fallback when AI recommendations are unavailable.
+- **Routing:** Uses OSRM for road-route information.
+
+## Repository Structure
+
+```text
 fleet-dispatch/
-├── backend/       # REST API, WebSockets and AI services
-├── web/           # Dispatcher dashboard and driver app
-├── simulator/     # Driver simulator and scenarios
-├── db/init/       # Database schema and seed data
+│
+├── backend/
+│   ├── src/
+│   │   ├── ai/                 # AI integration
+│   │   ├── routes/             # REST API routes
+│   │   ├── services/           # Assignment and business logic
+│   │   ├── tests/              # Backend tests
+│   │   ├── app.ts              # Express application setup
+│   │   ├── db.ts               # Database connection
+│   │   ├── index.ts            # Backend entry point
+│   │   └── ws.ts               # WebSocket handling
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── web/
+│   ├── src/
+│   │   ├── dispatcher/         # Dispatcher dashboard
+│   │   ├── driver/             # Driver application
+│   │   ├── lib/                # Shared frontend utilities
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── public/
+│   └── package.json
+│
+├── simulator/
+│   ├── src/
+│   │   ├── benchmark.ts        # Recommendation benchmark
+│   │   ├── driver.ts           # Driver simulation logic
+│   │   ├── index.ts            # Simulator entry point
+│   │   ├── routing.ts          # Route handling and caching
+│   │   └── warm.ts             # Route-cache preparation
+│   ├── scenarios/              # Driver and hub scenarios
+│   ├── cache/                  # Cached road routes
+│   └── benchmark-results.json
+│
+├── db/
+│   └── init/
+│       ├── 01-schema.sql       # Database schema
+│       └── 02-seed.sql         # Initial data
+│
+├── docs/
+│   └── screenshots/            # Application screenshots
+│
 ├── docker-compose.yml
+├── .env.example
 ├── README.md
 ├── DECISIONS.md
-└── .env.example
-\`\`\`
+└── CONTEXT.md
+```
+
+### Main directories
+
+| Directory | Responsibility |
+|---|---|
+| `backend/` | API, database access, WebSockets and AI services |
+| `web/` | Dispatcher and driver interfaces |
+| `simulator/` | GPS simulation, routing and benchmarking |
+| `db/` | Database schema and seed data |
+| `docs/` | Project documentation and screenshots |
 
 ## Getting Started
 
