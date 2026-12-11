@@ -312,26 +312,22 @@ The report is saved to `simulator/benchmark-results.json`.
 
 ## Screenshots
 
-Add application screenshots to `docs/screenshots/` and use the following filenames.
-
 ### Dispatcher Dashboard
-
 ![Dispatcher Dashboard](docs/screenshots/dispatcher-dashboard.png)
 
-### Driver Application
+### Order Management
+![Order Management](docs/screenshots/order-management.png)
 
+### Driver Application
 ![Driver Application](docs/screenshots/driver-app.png)
 
 ### AI Driver Recommendations
-
 ![AI Recommendations](docs/screenshots/ai-recommendations.png)
 
 ### Ops Copilot
-
 ![Ops Copilot](docs/screenshots/ops-copilot.png)
 
 ### Incident Reporting
-
 ![Incident Reporting](docs/screenshots/incident-reporting.png)
 
 ## Technical Decisions
