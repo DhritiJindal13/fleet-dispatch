@@ -19,7 +19,6 @@ copilotRouter.post("/ask", async (req, res) => {
   }
 
   try {
-    // Fetch a live snapshot directly from PostgreSQL/PostGIS.
     const [timeResult, summaryResult, driversResult, ordersResult, zonesResult] =
       await Promise.all([
         pool.query(`SELECT now() AS as_of`),
@@ -38,22 +37,22 @@ copilotRouter.post("/ask", async (req, res) => {
         `),
 
         pool.query(`
-        SELECT
-  d.id,
-  d.name,
-  d.status,
-  d.last_seen,
-  ST_Y(d.last_geom) AS lat,
-  ST_X(d.last_geom) AS lng,
-  (
-    SELECT z.name
-    FROM zones z
-    WHERE d.last_geom IS NOT NULL
-      AND ST_Contains(z.geom, d.last_geom)
-    LIMIT 1
-  ) AS zone
-FROM drivers d
-ORDER BY d.id
+          SELECT
+            d.id,
+            d.name,
+            d.status,
+            d.last_seen,
+            ST_Y(d.last_geom) AS lat,
+            ST_X(d.last_geom) AS lng,
+            (
+              SELECT z.name
+              FROM zones z
+              WHERE d.last_geom IS NOT NULL
+                AND ST_Contains(z.geom, d.last_geom)
+              LIMIT 1
+            ) AS zone
+          FROM drivers d
+          ORDER BY d.id
         `),
 
         pool.query(`
@@ -61,7 +60,7 @@ ORDER BY d.id
           FROM orders
           WHERE status <> 'delivered'
           ORDER BY id DESC
-          LIMIT 100
+          LIMIT 30
         `),
 
         pool.query(`
@@ -83,13 +82,22 @@ ORDER BY d.id
         `),
       ]);
 
+    // Keep the AI context compact while retaining live operational facts.
     const snapshot = {
       asOf: timeResult.rows[0].as_of,
       summary: summaryResult.rows[0],
-      drivers: driversResult.rows,
+      drivers: driversResult.rows.map((d: any) => ({
+        id: d.id,
+        name: d.name,
+        status: d.status,
+        zone: d.zone,
+        last_seen: d.last_seen,
+        lat: d.lat,
+        lng: d.lng,
+      })),
       activeOrders: ordersResult.rows,
       zones: zonesResult.rows,
-      note: "Only the latest 100 non-delivered orders are included in the detailed order list. Summary counts cover all orders.",
+      note: "Summary counts cover all records. Detailed active orders are limited to the latest 30 non-delivered orders.",
     };
 
     const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
@@ -97,27 +105,22 @@ ORDER BY d.id
     const completion = await groq.chat.completions.create({
       model: "openai/gpt-oss-20b",
       temperature: 0.1,
-      max_completion_tokens: 1000,
+      max_completion_tokens: 700,
       messages: [
         {
           role: "system",
-          content: `
-You are the Ops Copilot for a live fleet dispatch system.
-
-Answer the dispatcher's question using ONLY the supplied database snapshot.
-
-Strict rules:
-- Never invent drivers, orders, locations, statuses, distances, times, causes or events.
-- Do not claim to know traffic, road conditions or driver intentions.
-- If the snapshot does not contain enough information, say so clearly.
-- Distinguish between a live database fact and an estimate.
-- Use exact IDs and names from the snapshot.
-- Summary counts cover all records. The detailed active-order list is limited to the latest 100 non-delivered orders.
-- Zone driver counts include drivers with a recorded location, regardless of status.
-- Each driver's zone is determined from their latest GPS location. If zone is null, say the driver is outside the defined zones or has no recorded location.
-- Zone order counts are based on the pickup location of non-delivered orders.
-- Keep the answer concise and useful to a dispatcher.
-          `,
+          content: `You are the Ops Copilot for a live fleet dispatch system.
+Answer using ONLY the supplied database snapshot.
+Never invent drivers, orders, locations, statuses, distances, times, causes or events.
+Do not claim to know traffic, road conditions or driver intentions.
+If information is missing, say so clearly.
+Distinguish database facts from estimates.
+Use exact IDs and names from the snapshot.
+Summary counts cover all records; detailed active orders include at most the latest 30 non-delivered orders.
+Zone driver counts include drivers with a recorded location, regardless of status.
+Zone order counts are based on pickup locations of non-delivered orders.
+A driver's zone is based on their latest GPS location. A null zone means no matching defined zone.
+Keep answers concise and useful to a dispatcher.`,
         },
         {
           role: "user",
@@ -132,7 +135,7 @@ Strict rules:
       return res.status(502).json({ error: "empty_copilot_response" });
     }
 
-    res.json({
+    return res.json({
       question,
       answer,
       dataAsOf: snapshot.asOf,
@@ -140,6 +143,6 @@ Strict rules:
     });
   } catch (error) {
     console.error("Ops Copilot error:", error);
-    res.status(500).json({ error: "copilot_request_failed" });
+    return res.status(500).json({ error: "copilot_request_failed" });
   }
 });
